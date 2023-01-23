@@ -1,11 +1,11 @@
 import "utils/pack/bool/nonStrictUnpack256" as unpack256;
-import "hashes/mimcSponge/mimcSponge";
+import "hashes/poseidon/poseidon";
 import "ecc/edwardsScalarMult" as multiply;
 from "ecc/babyjubjubParams" import BABYJUBJUB_PARAMS;
 
 def preimage_eq(field input, field expected_hash) -> bool {
-    field[1] hash = mimcSponge([input], 1024);
-    return hash[0] == expected_hash;
+    field hash = poseidon([input]);
+    return hash == expected_hash;
 }
 
 def key_eq(field sk, field[2] pk) -> bool {
@@ -18,22 +18,20 @@ def key_eq(field sk, field[2] pk) -> bool {
     return out;
 }
 
-def elgamal_encrypt(field input, field sk_sender, field[2] pk_receiver) -> field[2][2] {
+def elgamal_encrypt(field input, field sk_sender, field[2] pk_receiver) -> field[2] {
     field[2] G = [BABYJUBJUB_PARAMS.Gu, BABYJUBJUB_PARAMS.Gv];
 
-    bool[256] inputBits = unpack256(input);
     bool[256] skBits = unpack256(sk_sender);
+    bool[256] inputBits = unpack256(input);
 
     field[2] shared_sk = multiply(skBits, pk_receiver, BABYJUBJUB_PARAMS);
 
-    field[2] c_1 =  multiply(skBits, G, BABYJUBJUB_PARAMS);
-    field[2] c_2 =  multiply(inputBits, shared_sk, BABYJUBJUB_PARAMS);
-    return [c_1, c_2];
+    return multiply(inputBits, shared_sk, BABYJUBJUB_PARAMS);
 }
 
-def main(private field input, private field sk_sender, field[2] pk_sender, field[2] pk_receiver, field expected_hash) -> field[2][2] {
-    assert(preimage_eq(input, expected_hash));
-    assert(key_eq(sk_sender, pk_sender));
+def main(private field input, private field sk_prover, field[2] pk_prover, field[2] pk_sender, field preimage) -> field[2] {
+    assert(preimage_eq(input, preimage));
+    assert(key_eq(sk_prover, pk_prover));
     
-    return elgamal_encrypt(input, sk_sender, pk_receiver);
+    return elgamal_encrypt(input, sk_prover, pk_sender);
 }
